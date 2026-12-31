@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Finger Racer 3D</title>
+<title>Quant 3D</title>
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   body {
@@ -23,6 +23,9 @@
   }
   .screen button small { display: inline-block; margin-left: 8px; font-size: 11px; opacity: 0.85; }
   .screen button.plain { background: #3b4658; }
+  #overRow { display: flex; gap: 8px; flex-shrink: 0; }
+  #overRow.hidden { display: none; }
+  #overRow button { width: 130px; }
   #help p { font-size: 14px; line-height: 1.5; text-align: left; max-width: 320px; }
   #swatches { display: flex; gap: 8px; justify-content: center; margin-top: 4px; }
   #swatches button { width: 30px; height: 30px; padding: 0; border: 3px solid transparent; border-radius: 50%; }
@@ -92,7 +95,7 @@
   <div id="notice" class="hidden"></div>
   <button id="hudPause" class="hidden" title="Pause">&#10074;&#10074;</button>
   <div id="overlay" class="screen">
-    <h1 id="title">FINGER RACER 3D</h1>
+    <h1 id="title">QUANT 3D</h1>
     <p id="message"></p>
     <p>Control with</p>
     <div id="controls">
@@ -106,6 +109,10 @@
       <button data-eye="left">LEFT EYE</button>
       <button data-eye="right">RIGHT EYE</button>
       <button data-eye="both">BOTH EYES</button>
+    </div>
+    <div id="overRow" class="hidden">
+      <button id="retryBtn" class="plain">&#8635; RETRY</button>
+      <button id="homeBtn" class="plain">MAIN MENU</button>
     </div>
     <p id="choose">Loading 3D...</p>
     <button id="easy">EASY</button>
@@ -121,7 +128,7 @@
     <p>&#128663; Dodge the traffic. <b style="color:#ff9d4d">Orange cars</b> change lanes; watch their blinking lights.</p>
     <p>&#129689; Gold coin: +5 points.<br>&#128737; Blue gem: a shield that takes one crash.<br>&#128165; Swerve away at the last moment for a <b>CLOSE CALL</b> bonus. Several in a row make it bigger.</p>
     <p>&#9757; Finger: flick left or right.<br>&#128064; Eyes, &#128069; tongue, &#128578; head: move to one side, then return to the middle. Calibrate first.</p>
-    <p>&#9000; Arrows steer, P pauses, V changes view, C re-centres.</p>
+    <p>&#9000; Arrows steer, P pauses, V changes view, C re-centres, M mutes.</p>
     <button id="helpBack" class="plain">BACK</button>
   </div>
   <div id="pauseMenu" class="screen hidden">
@@ -148,8 +155,39 @@
       <option value="sunset">Sunset Beach</option>
       <option value="space">Space Chase</option>
       <option value="party">Pixel Party</option>
+      <option value="jungle">Jungle Drive</option>
+      <option value="rain">Neon Rain</option>
+      <option value="heat">Desert Heat</option>
+      <option value="ice">Ice Run</option>
+      <option value="final">Final Lap</option>
+      <option value="chill">Chill Coast</option>
       <option value="shuffle">Shuffle (new song every game)</option>
       <option value="off">No music</option>
+    </select>
+  </label>
+  <label>Change music every
+    <select id="every">
+      <option value="0">Never (same song)</option>
+      <option value="1">1 minute</option>
+      <option value="2">2 minutes</option>
+      <option value="3">3 minutes</option>
+      <option value="5">5 minutes</option>
+    </select>
+  </label>
+  <div id="nowPlaying"></div>
+  <label>Map
+    <select id="map">
+      <option value="auto">Auto (changes as you score)</option>
+      <option value="0">Grassland</option>
+      <option value="1">Desert</option>
+      <option value="2">Snow</option>
+      <option value="3">Night</option>
+      <option value="4">Beach</option>
+      <option value="5">Autumn</option>
+      <option value="6">Sakura</option>
+      <option value="7">Candy</option>
+      <option value="8">Volcano</option>
+      <option value="9">Neon City</option>
     </select>
   </label>
   <label>Music volume
@@ -167,6 +205,7 @@
     <button id="practiceBtn">PRACTICE: OFF</button>
   </div>
   <div class="row"><button id="calibrateBtn" style="width:268px">CALIBRATE TO MY FACE</button></div>
+  <div class="row"><button id="muteBtn" style="width:268px">MUTE ALL (M)</button></div>
   <div class="row"><button id="resetBtn" style="width:268px">RESET BEST SCORES</button></div>
   <div class="row">
     <button id="viewBtn">VIEW: CHASE</button>
@@ -221,10 +260,16 @@ const ROAD_SPEED = 0.6;   // the road scrolls slower than traffic, so cars look 
 
 // The map changes every 40 points
 const MAPS = [
-  { name: "GRASSLAND", ground: "#4caf50", road: "#4a4e57", line: "#ffffff", edge: "#e53935", scenery: "tree" },
-  { name: "DESERT",    ground: "#e4b866", road: "#6b5d52", line: "#fff3c4", edge: "#c75b12", scenery: "cactus" },
-  { name: "SNOW",      ground: "#e8f4fb", road: "#5d6b7a", line: "#ffffff", edge: "#1e88e5", scenery: "pine" },
-  { name: "NIGHT",     ground: "#141a3a", road: "#2b2d38", line: "#ffe066", edge: "#b04bff", scenery: "lamp" },
+  { name: "GRASSLAND", ground: "#4caf50", road: "#4a4e57", line: "#ffffff", edge: "#e53935", scenery: "tree", sky: "#9ed8ff", dark: false },
+  { name: "DESERT", ground: "#e4b866", road: "#6b5d52", line: "#fff3c4", edge: "#c75b12", scenery: "cactus", sky: "#ffd9a0", dark: false },
+  { name: "SNOW", ground: "#e8f4fb", road: "#5d6b7a", line: "#ffffff", edge: "#1e88e5", scenery: "pine", sky: "#cfe6f5", dark: false },
+  { name: "NIGHT", ground: "#141a3a", road: "#2b2d38", line: "#ffe066", edge: "#b04bff", scenery: "lamp", sky: "#0b0f2a", dark: true },
+  { name: "BEACH", ground: "#f3dc9b", road: "#56606b", line: "#ffffff", edge: "#00acc1", scenery: "palm", sky: "#7fdcf5", dark: false },
+  { name: "AUTUMN", ground: "#b98a3e", road: "#4c4744", line: "#ffe9b0", edge: "#8d3b1f", scenery: "autumn", sky: "#f4c7a1", dark: false },
+  { name: "SAKURA", ground: "#8fce7a", road: "#5a5560", line: "#ffffff", edge: "#ec407a", scenery: "sakura", sky: "#ffd6e8", dark: false },
+  { name: "CANDY", ground: "#ffb3d9", road: "#7e57c2", line: "#ffffff", edge: "#26c6da", scenery: "lollipop", sky: "#d9ccff", dark: false },
+  { name: "VOLCANO", ground: "#3a2320", road: "#2a2626", line: "#ffb300", edge: "#ff3d00", scenery: "rock", sky: "#5a1e14", dark: true },
+  { name: "NEON CITY", ground: "#12121f", road: "#20222e", line: "#00f0ff", edge: "#ff2bd6", scenery: "building", sky: "#1a0933", dark: true },
 ];
 
 const CAR_COLOURS = ["#1e88e5", "#fdd835", "#8e24aa", "#00acc1", "#43a047", "#ec407a", "#eceff1"];
@@ -297,10 +342,68 @@ const TRACKS = {
     melody: "01.23.2.1.0.12..3.32.1.20.......", low: "x..x..x.x..x..x.",
     kick: "x...x...x...x.x.", snare: "....x.......x...", hat: "x.xxx.xxx.xxx.xx",
   },
+  jungle: {
+    bpm: 112, lead: "triangle", bass: "triangle",
+    chords: [[62, 65, 69], [60, 64, 67], [58, 62, 65], [57, 61, 64]],
+    melody: "0..1..2.0..1..2.3..2..1.0.......", low: "x..x..x...x.x...",
+    kick: "x..x..x...x.....", snare: "....x.......x..x", hat: "x.x.xx.x.x.xx.x.",
+  },
+  rain: {
+    bpm: 100, lead: "square", bass: "sine",
+    chords: [[57, 60, 64], [52, 55, 59], [53, 57, 60], [55, 59, 62]],
+    melody: "3.......2...1...0.....1.2.......", low: "x.x.x.x.x.x.x.x.",
+    kick: "x.......x.x.....", snare: "....x.......x...", hat: "..x...x...x...x.",
+  },
+  heat: {
+    bpm: 118, lead: "square", bass: "triangle",
+    chords: [[52, 56, 59], [53, 57, 60], [52, 56, 59], [50, 53, 57]],
+    melody: "0.1.0...2.1.0...3.2.1.2.0.......", low: "x...x.x.x...x.x.",
+    kick: "x...x...x...x...", snare: "....x..x....x...", hat: "x.xxx.x.x.xxx.x.",
+  },
+  ice: {
+    bpm: 132, lead: "triangle", bass: "sine",
+    chords: [[64, 67, 71], [60, 64, 67], [55, 59, 62], [62, 66, 69]],
+    melody: "012.321.012.3...", low: "x.....x.x.......",
+    kick: "x.......x.x.....", snare: "....x.......x...", hat: "x.x.x.x.x.x.x.xx",
+  },
+  final: {
+    bpm: 162, lead: "square", bass: "square",
+    chords: [[52, 55, 59], [52, 55, 59], [48, 52, 55], [50, 54, 57]],
+    melody: "0303210.0303212.", low: "x.xxx.xxx.xxx.xx",
+    kick: "x...x...x...x..x", snare: "....x.......x.x.", hat: "xxxxxxxxxxxxxxxx",
+  },
+  chill: {
+    bpm: 84, lead: "triangle", bass: "sine",
+    chords: [[65, 69, 72], [64, 67, 71], [62, 65, 69], [60, 64, 67]],
+    melody: "2.....1...0.........3.....2.....", low: "x.........x.....",
+    kick: "x.........x.....", snare: "....x.......x...", hat: "..x...x...x...x.",
+  },
 };
 
-let shuffleSong = "neon";
-const activeTrack = () => trackName === "shuffle" ? shuffleSong : trackName;
+let currentSong = "neon";          // what is playing now (can differ from the menu pick)
+const activeTrack = () => currentSong;
+let changeMinutes = 0, songSeconds = 0, lastTick = 0, mapChoice = "auto";
+
+function setSong(name) {
+  currentSong = name;
+  songSeconds = 0;
+  step = 0;
+  showSong();
+}
+
+function nextSong() {
+  setSong(pick(Object.keys(TRACKS).filter(name => name !== currentSong)));
+  if (state === "playing") {
+    toast = "NOW PLAYING: " + songTitle().toUpperCase();
+    toastTime = 1.8;
+  }
+}
+
+const songTitle = () => document.querySelector(`#track option[value="${currentSong}"]`).textContent;
+function showSong() {
+  document.getElementById("nowPlaying").textContent =
+    trackName === "off" ? "" : "Now playing: " + songTitle();
+}
 
 let musicGain = null, musicTimer = null, noiseBuffer = null;
 let trackName = "neon", musicVolume = 0.5, step = 0, nextNoteTime = 0;
@@ -372,10 +475,15 @@ function syncMusic() {
     musicGain = audio.createGain();
     musicGain.connect(audio.destination);
   }
-  musicGain.gain.value = musicVolume;
+  musicGain.gain.value = musicVolume * 0.85;   // headroom so loud songs never crackle
   step = 0;
   nextNoteTime = audio.currentTime + 0.05;
+  lastTick = audio.currentTime;
   musicTimer = setInterval(() => {
+    // count only time when music is really running (audio clock stops while muted)
+    songSeconds += Math.min(1, audio.currentTime - lastTick);
+    lastTick = audio.currentTime;
+    if (changeMinutes && songSeconds >= changeMinutes * 60) nextSong();
     if (nextNoteTime < audio.currentTime) nextNoteTime = audio.currentTime;
     while (nextNoteTime < audio.currentTime + 0.15) {
       playStep(step++, nextNoteTime);
@@ -633,7 +741,8 @@ function circle(x, y, r, colour) {
 }
 
 function currentMap() {
-  return MAPS[Math.floor(score / 40) % MAPS.length];
+  if (mapChoice !== "auto") return MAPS[Number(mapChoice)];
+  return MAPS[Math.floor(score / 25) % MAPS.length];
 }
 
 // ---------- camera + body tracking ----------
@@ -1126,6 +1235,32 @@ function sceneryModel(type) {
     part(g, cylinder(0, 0.8, 1.3), "#1f6f50", 0, 1.2, 0);
     part(g, cylinder(0, 0.6, 1.0), "#2a8a66", 0, 1.85, 0);
     part(g, cylinder(0, 0.22, 0.34), "#ffffff", 0, 2.4, 0);
+  } else if (type === "palm") {
+    part(g, cylinder(0.11, 0.17, 2.2), "#8d6e63", 0, 1.1, 0);
+    for (const [x, z] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      box3(g, x ? 1.0 : 0.3, 0.09, z ? 1.0 : 0.3, "#2e9e4f", x * 0.5, 2.2, z * 0.5);
+    }
+    part(g, sphere(0.18), "#6d4c41", 0.12, 2.05, 0.12);
+  } else if (type === "autumn" || type === "sakura") {
+    const [low, high] = type === "autumn" ? ["#d84315", "#f9a825"] : ["#f48fb1", "#ffd1e3"];
+    part(g, cylinder(0.14, 0.18, 0.9), "#6d4c41", 0, 0.45, 0);
+    part(g, sphere(0.72), low, 0, 1.35, 0);
+    part(g, sphere(0.5), high, 0.22, 1.85, 0.1);
+  } else if (type === "lollipop") {
+    part(g, cylinder(0.08, 0.08, 1.6), "#ffffff", 0, 0.8, 0);
+    part(g, sphere(0.6), "#ff4081", 0, 1.9, 0);
+    part(g, sphere(0.36), "#ffee58", 0, 1.9, 0.34);
+    part(g, sphere(0.18), "#26c6da", 0, 1.9, 0.66);
+  } else if (type === "rock") {
+    part(g, cylinder(0.25, 0.9, 1.1, 6), "#4e342e", 0, 0.55, 0);
+    part(g, cylinder(0.1, 0.45, 0.8, 5), "#5d4037", 0.55, 0.4, 0.3);
+    part(g, sphere(0.2), "#ff6d00", 0, 1.15, 0, true);
+    part(g, cylinder(0.75, 0.75, 0.02, 12), "#bf360c", -0.5, 0.02, 0.5, true);
+  } else if (type === "building") {
+    box3(g, 1.3, 3.2, 1.3, "#2a2d4a", 0, 1.6, 0);
+    for (const [y, colour] of [[0.7, "#00e5ff"], [1.4, "#ff40c8"], [2.1, "#ffe066"], [2.8, "#00e5ff"]]) {
+      box3(g, 1.34, 0.14, 1.34, colour, 0, y, 0, true);
+    }
   } else {
     part(g, cylinder(0.07, 0.09, 2.6), "#90a4ae", 0, 1.3, 0);
     part(g, sphere(0.24), "#ffe066", 0, 2.7, 0, true);
@@ -1215,14 +1350,13 @@ function updateScene() {
     camera.aspect = width / height;
   }
 
-  const index = MAPS.indexOf(currentMap()), map = currentMap(), night = map.name === "NIGHT";
+  const index = MAPS.indexOf(currentMap()), map = currentMap(), night = map.dark;
   world.ground.color.set(map.ground);
   world.road.color.set(map.road);
   world.line.color.set(map.line);
   world.edge.color.set(map.edge);
-  const sky = ["#9ed8ff", "#ffd9a0", "#cfe6f5", "#0b0f2a"][index];
-  scene.background.set(sky);
-  scene.fog.color.set(sky);
+  scene.background.set(map.sky);
+  scene.fog.color.set(map.sky);
   ambient.intensity = night ? 1.3 : 2.2;
   sun.intensity = night ? 0.6 : 1.6;
   world.scenery.forEach((group, i) => group.visible = i === index);
@@ -1379,6 +1513,7 @@ function watchSpeed(seconds) {
 
 // ---------- reliability ----------
 let grace = 0, trackErrors = 0;
+let manualInput = false;   // you have steered with keys or touch this game
 
 function stopCamera() {
   if (video.srcObject) video.srcObject.getTracks().forEach(track => track.stop());
@@ -1424,6 +1559,18 @@ document.getElementById("resetBtn").addEventListener("click", e => {
   statusEl.textContent = "Best scores cleared.";
 });
 
+// ---------- retry, menu and mute ----------
+let muted = false;
+function toggleMute() {
+  muted = !muted;
+  if (audio) muted ? audio.suspend() : audio.resume();
+  document.getElementById("muteBtn").textContent = muted ? "SOUND IS MUTED (M)" : "MUTE ALL (M)";
+}
+document.getElementById("muteBtn").addEventListener("click", e => { toggleMute(); e.target.blur(); });
+window.addEventListener("keydown", e => { if ((e.key === "m" || e.key === "M") && !e.repeat) toggleMute(); });
+document.getElementById("retryBtn").addEventListener("click", e => { e.target.blur(); start(level); });
+document.getElementById("homeBtn").addEventListener("click", e => { e.target.blur(); clearTimeout(overTimer); mainMenu(); });
+
 // ---------- main loop ----------
 let lastTime = performance.now();
 
@@ -1444,9 +1591,11 @@ function loop(now) {
     }
   }
   syncWakeLock();
+  document.getElementById("overRow").classList.toggle("hidden", state !== "over");
 
   // pause instead of crashing if the finger leaves the picture
-  const lost = usingFinger && now - lastHandSeen > 500;
+  const waiting = controlMode !== "keys" && !manualInput && !usingFinger && !!video.srcObject && !!trackerReady();
+  const lost = waiting || (usingFinger && now - lastHandSeen > 500);
   if (state === "countdown") {
     const before = Math.ceil(countdown);
     countdown -= dt;
@@ -1533,16 +1682,17 @@ async function ensureCamera() {
 async function start(chosen) {
   const test = testNext;
   testNext = false;
+  if (!document.getElementById("help").classList.contains("hidden")) return;
   if (!renderer || (state !== "menu" && state !== "over") || loading) return;
-  try { audio = audio || new AudioContext(); audio.resume(); } catch (e) {}
+  try { audio = audio || new AudioContext(); if (!muted) audio.resume(); } catch (e) {}
   clearTimeout(overTimer);
   level = chosen;
   await ensureCamera();
   testRun = test;
+  manualInput = false;
   practiceRun = practice || test;
   if (trackName === "shuffle") {
-    const others = Object.keys(TRACKS).filter(name => name !== shuffleSong);
-    shuffleSong = pick(others);
+    setSong(pick(Object.keys(TRACKS).filter(name => name !== currentSong)));
     stopMusic();             // so the new song starts from the beginning
   }
   reset();
@@ -1569,6 +1719,7 @@ window.addEventListener("keydown", e => {
   if (dir) {
     e.preventDefault();
     usingFinger = false;
+    manualInput = true;
     if (!e.repeat && (state === "playing" || state === "countdown")) setLane(lane + dir);
   }
   if (e.key === " " && state === "over") { e.preventDefault(); start(level); }
@@ -1579,6 +1730,7 @@ canvas.addEventListener("pointerdown", e => {
   const area = canvas.getBoundingClientRect();
   setLane(lane + (e.clientX < area.left + area.width / 2 ? -1 : 1));
   usingFinger = false;
+  manualInput = true;
 });
 
 const pauseBtn = document.getElementById("pauseBtn");
@@ -1634,8 +1786,8 @@ try { setEye(localStorage.getItem("fingerRacerEye")); } catch (e) { setEye("both
 
 document.getElementById("calibrateBtn").addEventListener("click", e => { e.target.blur(); calibrate(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && state === "calibrate") endCalibration(false); });
-document.getElementById("centreBtn").addEventListener("click", e => { recentre(); e.target.blur(); });
-window.addEventListener("keydown", e => { if (e.key === "c" || e.key === "C") recentre(); });
+document.getElementById("centreBtn").addEventListener("click", e => { if (state !== "calibrate") recentre(); e.target.blur(); });
+window.addEventListener("keydown", e => { if ((e.key === "c" || e.key === "C") && state !== "calibrate") recentre(); });
 document.getElementById("practiceBtn").addEventListener("click", e => {
   practice = !practice;
   e.target.textContent = "PRACTICE: " + (practice ? "ON" : "OFF");
@@ -1662,6 +1814,7 @@ function setMode(mode) {
   if (controlMode === "keys") stopCamera();
   handCtx.clearRect(0, 0, handCanvas.width, handCanvas.height);
   if (trackerReady()) statusEl.textContent = READY_TEXT[controlMode];
+  else statusEl.textContent = controlMode === "keys" ? HELP.keys : "Pick a difficulty and allow the camera.";
   try { localStorage.setItem("fingerRacerMode", controlMode); } catch (e) {}
 }
 modeButtons.forEach(btn => btn.addEventListener("click", () => setMode(btn.dataset.mode)));
@@ -1673,7 +1826,7 @@ function mainMenu() {
   pauseMenu.classList.add("hidden");
   state = "menu";
   reset();
-  titleEl.textContent = "FINGER RACER 3D";
+  titleEl.textContent = "QUANT 3D";
   setMode(controlMode);
   chooseEl.textContent = "Choose difficulty";
   overlay.classList.remove("hidden");
@@ -1696,11 +1849,15 @@ document.getElementById("fullBtn").addEventListener("click", e => {
 
 const trackSelect = document.getElementById("track");
 const vol = document.getElementById("vol");
+const everySelect = document.getElementById("every");
+const mapSelect = document.getElementById("map");
 function applyMusic() {
+  const changed = trackName !== trackSelect.value || !TRACKS[currentSong];
   trackName = trackSelect.value;
   musicVolume = vol.value / 10;
-  if (musicGain) musicGain.gain.value = musicVolume;
-  step = 0;
+  if (musicGain) musicGain.gain.value = musicVolume * 0.85;   // headroom so loud songs never crackle
+  if (changed && TRACKS[trackName]) setSong(trackName);   // volume changes don't restart the song
+  showSong();
   try {
     localStorage.setItem("fingerRacerTrack", trackName);
     localStorage.setItem("fingerRacerVol", vol.value);
@@ -1709,11 +1866,28 @@ function applyMusic() {
 try {
   trackSelect.value = localStorage.getItem("fingerRacerTrack") || "neon";
   vol.value = localStorage.getItem("fingerRacerVol") || 5;
+  everySelect.value = localStorage.getItem("fingerRacerEvery") || "0";
+  mapSelect.value = localStorage.getItem("fingerRacerMap") || "auto";
 } catch (e) {}
+if (!trackSelect.value) trackSelect.value = "neon";
+if (!everySelect.value) everySelect.value = "0";
+if (!mapSelect.value) mapSelect.value = "auto";
+function applyOptions() {
+  if (changeMinutes !== Number(everySelect.value)) songSeconds = 0;
+  changeMinutes = Number(everySelect.value);
+  mapChoice = mapSelect.value;
+  try {
+    localStorage.setItem("fingerRacerEvery", everySelect.value);
+    localStorage.setItem("fingerRacerMap", mapSelect.value);
+  } catch (e) {}
+}
+everySelect.addEventListener("change", () => { unlockAudio(); applyOptions(); everySelect.blur(); });
+mapSelect.addEventListener("change", () => { applyOptions(); mapSelect.blur(); });
+applyOptions();
 applyMusic();
 // browsers only allow sound after a click
 function unlockAudio() {
-  try { audio = audio || new AudioContext(); audio.resume(); } catch (e) {}
+  try { audio = audio || new AudioContext(); if (!muted) audio.resume(); } catch (e) {}
 }
 trackSelect.addEventListener("change", () => { unlockAudio(); applyMusic(); trackSelect.blur(); });
 vol.addEventListener("input", () => { unlockAudio(); applyMusic(); });
